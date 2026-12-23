@@ -1,0 +1,212 @@
+version: 2
+
+models:
+  - name: int_transactions_priced
+    description: >
+      Transaction-level pricing calculations,
+      discount amounts by type, and discount flags.
+
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_dunnhumby__transactions')
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "customer_paid <= sales_value"
+          config:
+            severity: error
+
+    columns:
+      - name: customer_paid
+        data_tests:
+          - not_null
+
+      - name: shelf_total
+        data_tests:
+          - not_null
+
+      - name: shelf_price_per_unit
+        description: Shelf price per unit before discounts.
+
+      - name: loyalty_price_per_unit
+        description: Price per unit after the loyalty discount.
+
+      - name: loyalty_discount_amount
+        description: >
+          Discount amount applied through the retailer's
+          loyalty card program. Ultimate funding is unknown.
+        data_tests:
+          - not_null
+
+      - name: coupon_match_amount
+        description: >
+          Retailer-applied coupon matching discount.
+          Ultimate funding is unknown.
+        data_tests:
+          - not_null
+
+      - name: manufacturer_coupon_amount
+        description: >
+          Discount amount associated with a manufacturer coupon.
+        data_tests:
+          - not_null
+
+      - name: has_loyalty_discount
+        data_tests:
+          - not_null
+
+      - name: has_coupon
+        data_tests:
+          - not_null
+
+      - name: has_coupon_match
+        data_tests:
+          - not_null
+
+      - name: is_on_discount
+        data_tests:
+          - not_null
+  - name: int_household_campaigns
+    description: >
+      Household-campaign assignments enriched with campaign
+      metadata, transaction coverage indicators, and aggregated
+      coupon redemption metrics.
+      Grain: one row per household-campaign assignment.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - household_key
+              - campaign
+
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_dunnhumby__household_campaigns')
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "has_redeemed = (first_redemption_day is not null)"
+          config:
+            severity: error
+
+    columns:
+      - name: household_key
+        description: Unique identifier of a household.
+        data_tests:
+          - not_null
+
+      - name: campaign
+        description: Campaign identifier.
+        data_tests:
+          - not_null
+
+      - name: campaign_type
+        description: Campaign classification from the campaign metadata.
+        data_tests:
+          - not_null
+
+      - name: start_day
+        description: First day of the campaign.
+        data_tests:
+          - not_null
+
+      - name: end_day
+        description: Last day of the campaign.
+        data_tests:
+          - not_null
+
+      - name: redemption_count
+        description: >
+          Number of recorded coupon redemptions for the
+          household-campaign assignment. Zero indicates
+          no recorded redemptions.
+        data_tests:
+          - not_null
+
+      - name: first_redemption_day
+        description: >
+          Earliest recorded redemption day.
+          NULL when no redemption has been recorded.
+
+      - name: has_redeemed
+        description: >
+          Boolean flag indicating whether at least one coupon
+          redemption was recorded for the household-campaign assignment.
+        data_tests:
+          - not_null
+
+      - name: campaign_length_days
+        description: >
+          Inclusive campaign duration in days, calculated
+          as end_day minus start_day plus one.
+        data_tests:
+          - not_null
+
+      - name: has_full_transaction_coverage
+        description: >
+          Boolean flag indicating whether both campaign boundaries
+          fall within the configured transaction coverage period.
+        data_tests:
+          - not_null
+  - name: int_product_week_promo
+    description: >
+      Promotion indicators and distinct promotion codes
+      aggregated to one row per observed product-store-week
+      combination in the causal staging model.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - product_id
+              - store_id
+              - week_no
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              on_any_display is not null
+              and on_any_mailer is not null
+              and (on_any_display or on_any_mailer)
+          config:
+            severity: error
+
+    columns:
+      - name: product_id
+        description: Product identifier.
+
+      - name: store_id
+        description: Store identifier.
+
+      - name: week_no
+        description: Week number in the source dataset.
+
+      - name: on_any_display
+        description: >
+          Indicates whether at least one source record
+          contains a non-zero display promotion code.
+
+      - name: on_any_mailer
+        description: >
+          Indicates whether at least one source record
+          contains a non-zero mailer promotion code.
+
+      - name: display_codes
+        description: >
+          Sorted array of distinct non-zero display promotion
+          codes. An empty array indicates no recorded display
+          promotion within the observed group.
+
+      - name: mailer_codes
+        description: >
+          Sorted array of distinct non-zero mailer promotion
+          codes. An empty array indicates no recorded mailer
+          promotion within the observed group.
+
+      - name: source_record_count
+        description: >
+          Number of causal source records represented
+          by the aggregated product-store-week combination.
+          Used for source-to-model reconciliation.

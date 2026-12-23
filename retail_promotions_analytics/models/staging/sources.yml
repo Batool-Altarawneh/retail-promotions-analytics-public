@@ -1,0 +1,121 @@
+
+version: 2
+
+sources:
+  - name: bronze
+    database: workspace
+    schema: bronze
+    description: dunnhumby The Complete Journey, loaded as-is by notebook 02; source column names unchanged.
+
+    tables:
+      - name: transaction_data
+        description: One row per product line in a basket; days 1–711; discount amounts are generally negative, with 10 positive RETAIL_DISC exceptions.
+
+        columns:
+          - name: BASKET_ID
+            data_tests:
+              - not_null
+
+          - name: PRODUCT_ID
+            data_tests:
+              - not_null
+
+          - name: household_key
+            data_tests:
+              - not_null
+
+          - name: STORE_ID
+            data_tests:
+              - not_null
+
+          - name: DAY
+            data_tests:
+              - not_null
+
+      - name: coupon
+        description: Maps coupons to eligible products and campaigns; contains exact duplicate rows to be removed in staging.
+
+        columns:
+          - name: COUPON_UPC
+            data_tests:
+              - not_null
+
+          - name: PRODUCT_ID
+            data_tests:
+              - not_null
+
+          - name: CAMPAIGN
+            data_tests:
+              - not_null
+
+      - name: product
+        description: Product master data with product attributes.
+
+        columns:
+          - name: PRODUCT_ID
+            data_tests:
+              - not_null
+
+      - name: hh_demographic
+        description: Anonymized demographic codes for a subset of households; most code meanings are undocumented.
+
+        columns:
+          - name: household_key
+            data_tests:
+              - not_null
+
+      - name: campaign_desc
+        description: Campaign types and their start and end days.
+
+        columns:
+          - name: CAMPAIGN
+            data_tests:
+              - not_null
+
+      - name: campaign_table
+        description: Maps households to their assigned marketing campaigns.
+
+        columns:
+          - name: household_key
+            data_tests:
+              - not_null
+
+          - name: CAMPAIGN
+            data_tests:
+              - not_null
+
+      - name: coupon_redempt
+        description: Coupon redemption events by household, day, coupon, and campaign.
+
+        columns:
+          - name: household_key
+            data_tests:
+              - not_null
+
+          - name: DAY
+            data_tests:
+              - not_null
+
+          - name: COUPON_UPC
+            data_tests:
+              - not_null
+
+          - name: CAMPAIGN
+            data_tests:
+              - not_null
+
+      - name: causal_data
+        description: Recorded product-store-week display or mailer activity; covers tracked stores during weeks 9–101. Missing records within coverage are inferred as no recorded promotion; outside coverage, promotion status is unknown.
+
+        columns:
+          - name: PRODUCT_ID
+            data_tests:
+              - not_null
+
+          - name: STORE_ID
+            data_tests:
+              - not_null
+
+          - name: WEEK_NO
+            data_tests:
+              - not_null

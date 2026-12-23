@@ -1,0 +1,16 @@
+# Virtual environments
+.venv/
+venv/
+
+# Raw data
+data/
+*.csv
+!retail_promotions_analytics/seeds/*.csv
+# dbt generated files
+target/
+dbt_packages/
+logs/
+
+# Credentials / secrets
+profiles.yml
+.env

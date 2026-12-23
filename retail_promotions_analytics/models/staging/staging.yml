@@ -1,0 +1,254 @@
+
+version: 2
+
+models:
+  - name: stg_dunnhumby__transactions
+    description: Cleaned transaction lines with standardized column names and preserved discount signs.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - basket_id
+              - product_id
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "retail_disc <= 0"
+          config:
+            severity: error
+            warn_if: "> 0"
+            error_if: "> 10"
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "coupon_disc <= 0"
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "coupon_match_disc <= 0"
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "trans_time IS NOT NULL AND LENGTH(trans_time) = 4 AND trans_time RLIKE '^([01][0-9]|2[0-3])[0-5][0-9]$'"
+
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "week_no = FLOOR((day_number + 1) / 7) + 1"
+
+    columns:
+      - name: basket_id
+        data_tests:
+          - not_null
+
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__products')
+                field: product_id
+
+      - name: household_key
+        data_tests:
+          - not_null
+
+      - name: store_id
+        data_tests:
+          - not_null
+
+      - name: day_number
+        data_tests:
+          - not_null
+
+      - name: week_no
+        data_tests:
+          - not_null
+
+
+  - name: stg_dunnhumby__coupons
+    description: Coupon mappings to eligible products and campaigns with exact duplicates removed.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - coupon_upc
+              - product_id
+              - campaign
+
+    columns:
+      - name: coupon_upc
+        data_tests:
+          - not_null
+
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__products')
+                field: product_id
+
+      - name: campaign
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__campaigns')
+                field: campaign
+
+
+  - name: stg_dunnhumby__products
+    description: Product master data with standardized column names and preserved source attributes.
+
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+          - unique
+
+
+  - name: stg_dunnhumby__household_demographics
+    description: Demographic codes for a subset of households. Generic classifications retain their original names because most meanings are undocumented.
+
+    columns:
+      - name: household_key
+        data_tests:
+          - not_null
+          - unique
+
+
+  - name: stg_dunnhumby__campaigns
+    description: Campaign descriptions and original campaign date boundaries.
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "start_day <= end_day"
+
+    columns:
+      - name: campaign
+        data_tests:
+          - not_null
+          - unique
+
+      - name: description
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['TypeA', 'TypeB', 'TypeC']
+
+      - name: start_day
+        data_tests:
+          - not_null
+
+      - name: end_day
+        data_tests:
+          - not_null
+
+
+  - name: stg_dunnhumby__household_campaigns
+    description: Household assignments to promotional campaigns.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - household_key
+              - campaign
+
+    columns:
+      - name: household_key
+        data_tests:
+          - not_null
+
+      - name: campaign
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__campaigns')
+                field: campaign
+
+
+  - name: stg_dunnhumby__coupon_redemptions
+    description: Household coupon redemption records with original redemption dates and campaign identifiers.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - household_key
+              - day_number
+              - coupon_upc
+              - campaign
+
+    columns:
+      - name: household_key
+        data_tests:
+          - not_null
+
+      - name: day_number
+        data_tests:
+          - not_null
+
+      - name: coupon_upc
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__coupons')
+                field: coupon_upc
+
+      - name: campaign
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_dunnhumby__campaigns')
+                field: campaign
+
+
+  - name: stg_dunnhumby__causal
+    description: Product-store-week promotional records with original display and mailer codes preserved.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - product_id
+              - store_id
+              - week_no
+              - display
+              - mailer
+
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+
+      - name: store_id
+        data_tests:
+          - not_null
+
+      - name: week_no
+        data_tests:
+          - not_null
+
+      - name: display
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('display_codes')
+                field: code
+
+      - name: mailer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mailer_codes')
+                field: code
